@@ -504,4 +504,36 @@ b600654caa813227f154eb9191422c8276f122ce126deef3af235ce8923c00a5 *GotifyWin-v1.1
         Assert.Contains("Moniker: gotifywin", localeContent);
         Assert.Contains("PackageIdentifier: roscocheeta.GotifyWin", localeContent);
     }
+
+    [Fact]
+    public void UpdateService_FormatReleaseNotesForDisplay_CleansMarkdownHeadingsBoldAndBullets()
+    {
+        var md = """
+        ### Changed
+        - **Upgraded to .NET 10 LTS** (`net10.0`)
+          - Sub-item with **bold**
+
+        ### Security
+        * Hardened `P/Invoke` paths
+        """;
+
+        var formatted = UpdateService.FormatReleaseNotesForDisplay(md);
+
+        Assert.Contains("CHANGED", formatted);
+        Assert.Contains("• Upgraded to .NET 10 LTS (net10.0)", formatted);
+        Assert.Contains("  ◦ Sub-item with bold", formatted);
+        Assert.Contains("SECURITY", formatted);
+        Assert.Contains("• Hardened P/Invoke paths", formatted);
+        Assert.DoesNotContain("**", formatted);
+        Assert.DoesNotContain("###", formatted);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   \r\n  ")]
+    public void UpdateService_FormatReleaseNotesForDisplay_HandlesEmptyInput(string? input)
+    {
+        Assert.Equal(string.Empty, UpdateService.FormatReleaseNotesForDisplay(input));
+    }
 }

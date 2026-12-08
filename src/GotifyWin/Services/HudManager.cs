@@ -14,7 +14,7 @@ public interface IHudManager : IDisposable
 {
     void ShowNotification(GotifyMessage message, PresentationSettings settings, Action<string>? onUrlOpen);
     void ShowNotification(GotifyMessage message, PresentationSettings settings, Action<string>? onUrlOpen,
-        Func<GotifyMessageAction, Task<ActionExecutionResult>>? onExecuteWebhook, Action<long>? onMuteApp = null)
+        Func<GotifyMessageAction, Task<ActionExecutionResult>>? onExecuteWebhook, Action<long>? onMuteApp = null, Action? onOpenFeed = null)
         => ShowNotification(message, settings, onUrlOpen);
     void DismissAll();
 }
@@ -33,7 +33,8 @@ public class HudManager : IHudManager
         DateTime EnqueuedAtUtc,
         double DurationMs,
         Func<GotifyMessageAction, Task<ActionExecutionResult>>? OnExecuteWebhook = null,
-        Action<long>? OnMuteApp = null);
+        Action<long>? OnMuteApp = null,
+        Action? OnOpenFeed = null);
 
     private readonly IDndManager _dndManager;
     private readonly List<NotificationHudWindow> _activeWindows = new();
@@ -121,7 +122,7 @@ public class HudManager : IHudManager
         while (_pendingQueue.Count > 0 && _activeWindows.Count < MaxConcurrentVisible)
         {
             var next = _pendingQueue.Dequeue();
-            SpawnHudWindow(next.Message, next.Settings, next.OnUrlOpen, next.OnExecuteWebhook, next.OnMuteApp);
+            SpawnHudWindow(next.Message, next.Settings, next.OnUrlOpen, next.OnExecuteWebhook, next.OnMuteApp, next.OnOpenFeed);
         }
 
         if (position.HasValue)
@@ -190,7 +191,8 @@ public class HudManager : IHudManager
         PresentationSettings settings,
         Action<string>? onUrlOpen,
         Func<GotifyMessageAction, Task<ActionExecutionResult>>? onExecuteWebhook,
-        Action<long>? onMuteApp = null)
+        Action<long>? onMuteApp = null,
+        Action? onOpenFeed = null)
     {
         UiDispatcher.RunOnUI(() =>
         {
@@ -203,21 +205,21 @@ public class HudManager : IHudManager
                 {
                     if (_pendingQueue.Count < 30)
                     {
-                        _pendingQueue.Enqueue(new PendingHudItem(message, settings, onUrlOpen, DateTime.UtcNow, durationMs, onExecuteWebhook, onMuteApp));
+                        _pendingQueue.Enqueue(new PendingHudItem(message, settings, onUrlOpen, DateTime.UtcNow, durationMs, onExecuteWebhook, onMuteApp, onOpenFeed));
                     }
                     return;
                 }
 
                 if (_activeWindows.Count < MaxConcurrentVisible)
                 {
-                    SpawnHudWindow(message, settings, onUrlOpen, onExecuteWebhook, onMuteApp);
+                    SpawnHudWindow(message, settings, onUrlOpen, onExecuteWebhook, onMuteApp, onOpenFeed);
                 }
                 else
                 {
                     // Queue excess notifications so active banners are not instantly destroyed
                     if (_pendingQueue.Count < 30)
                     {
-                        _pendingQueue.Enqueue(new PendingHudItem(message, settings, onUrlOpen, DateTime.UtcNow, durationMs, onExecuteWebhook, onMuteApp));
+                        _pendingQueue.Enqueue(new PendingHudItem(message, settings, onUrlOpen, DateTime.UtcNow, durationMs, onExecuteWebhook, onMuteApp, onOpenFeed));
                     }
                 }
             }
@@ -229,10 +231,11 @@ public class HudManager : IHudManager
         PresentationSettings settings,
         Action<string>? onUrlOpen,
         Func<GotifyMessageAction, Task<ActionExecutionResult>>? onExecuteWebhook = null,
-        Action<long>? onMuteApp = null)
+        Action<long>? onMuteApp = null,
+        Action? onOpenFeed = null)
     {
         var hud = new NotificationHudWindow();
-        hud.Setup(message, settings, onUrlOpen, onExecuteWebhook, onMuteApp);
+        hud.Setup(message, settings, onUrlOpen, onExecuteWebhook, onMuteApp, onOpenFeed);
 
         // Pre-measure window height so exact size is known before placement
         double width = hud.Width > 0 ? hud.Width : 380.0;
@@ -278,7 +281,7 @@ public class HudManager : IHudManager
                         var maxAgeMs = candidate.DurationMs + 3000.0;
                         if ((DateTime.UtcNow - candidate.EnqueuedAtUtc).TotalMilliseconds < maxAgeMs)
                         {
-                            SpawnHudWindow(candidate.Message, candidate.Settings, candidate.OnUrlOpen, candidate.OnExecuteWebhook, candidate.OnMuteApp);
+                            SpawnHudWindow(candidate.Message, candidate.Settings, candidate.OnUrlOpen, candidate.OnExecuteWebhook, candidate.OnMuteApp, candidate.OnOpenFeed);
                             break;
                         }
                     }

@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout Source Code
         uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET SDK
         uses: actions/setup-dotnet@v5
@@ -65,6 +67,45 @@ jobs:
           Get-FileHash -Algorithm SHA256 *.zip | ForEach-Object { "$($_.Hash)  $($_.Path | Split-Path -Leaf)" } | Out-File -Encoding utf8 SHA256SUMS.txt
           Get-Content SHA256SUMS.txt
 
+      # 3b. Extract Release Notes from CHANGELOG.md
+      - name: Extract Release Notes from CHANGELOG.md
+        id: release_notes
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          $lines = Get-Content -Encoding UTF8 -Path ./CHANGELOG.md
+          $pattern = "^## \[$([Regex]::Escape($version))\]"
+          $capturing = $false
+          $extracted = New-Object System.Collections.Generic.List[string]
+
+          foreach ($line in $lines) {
+            if (-not $capturing) {
+              if ($line -match $pattern) {
+                $capturing = $true
+              }
+              continue
+            }
+            if ($line -match '^## \[' -or $line -match '^---\s*$') {
+              break
+            }
+            $extracted.Add($line)
+          }
+
+          $notes = ($extracted -join "`n").Trim()
+          if (-not [string]::IsNullOrWhiteSpace($notes)) {
+            $prevTag = git describe --tags --abbrev=0 "$tag^" 2>$null
+            if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($prevTag)) {
+              $notes += "`n`n**Full Changelog**: https://github.com/${{ github.repository }}/compare/$prevTag...$tag"
+            }
+            [System.IO.File]::WriteAllText((Join-Path $PWD "release-notes.md"), $notes, (New-Object System.Text.UTF8Encoding $false))
+            "body_path=./release-notes.md" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            "generate_fallback=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            "body_path=" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            "generate_fallback=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
       # 4. Create GitHub Release & Upload Assets
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -73,7 +114,8 @@ jobs:
             ./release-dist/GotifyWin-*-win-x64-standalone.zip
             ./release-dist/GotifyWin-*-win-x64-light.zip
             ./release-dist/SHA256SUMS.txt
-          generate_release_notes: true
+          body_path: ${{ steps.release_notes.outputs.body_path }}
+          generate_release_notes: ${{ steps.release_notes.outputs.generate_fallback }}
           draft: false
           prerelease: false
 

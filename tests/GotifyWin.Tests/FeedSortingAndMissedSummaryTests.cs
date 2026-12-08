@@ -260,4 +260,47 @@ public class FeedSortingAndMissedSummaryTests
         var invalidDir = Path.Join(tempDir, Guid.NewGuid().ToString("N"), "nonexistent_subfolder");
         Assert.False(UpdateService.HasWriteAccess(invalidDir));
     }
+
+    [Fact]
+    public void MissedSummaryNotification_SetsOpensMessageHistoryOnClick_AndGeneratesOpenFeedToastXml()
+    {
+        var tracker = new SessionNotificationTracker(minLockDuration: TimeSpan.Zero);
+        var settings = new PresentationSettings { EnableMissedSummaryOnUnlock = true };
+
+        tracker.OnSessionLocked();
+        tracker.RecordNotification(new GotifyMessage { Id = 1, ApplicationName = "HomeAssistant", Priority = 5 });
+
+        var summary = tracker.OnSessionUnlocked(settings);
+        Assert.NotNull(summary);
+        Assert.True(summary!.OpensMessageHistoryOnClick);
+
+        var xml = NotificationPresenter.GenerateToastXml(summary);
+        Assert.Contains("launch=\"gotifywin-open-feed\"", xml);
+        Assert.Contains("content=\"View Message History\"", xml);
+        Assert.Contains("arguments=\"gotifywin-open-feed\"", xml);
+        Assert.Contains("activationType=\"foreground\"", xml);
+    }
+
+    [Fact]
+    public void MainViewModel_OpenFeedHistory_SelectsFeedTabAndFiresRequestShowFeed()
+    {
+        var configService = new ConfigService();
+        var vm = new MainViewModel(
+            configService,
+            new GotifyApiService(),
+            new GotifyWebSocketService(),
+            new FilterEngine(),
+            new DndManager(),
+            new DummyPresenter(),
+            new StartupManager());
+
+        vm.SelectedTabIndex = 3;
+        bool showFeedFired = false;
+        vm.RequestShowFeed += () => showFeedFired = true;
+
+        vm.OpenFeedHistory();
+
+        Assert.Equal(0, vm.SelectedTabIndex);
+        Assert.True(showFeedFired);
+    }
 }
