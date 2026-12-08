@@ -22,8 +22,22 @@ public class UpdateService : IUpdateService, IDisposable
     private readonly string _repoOwner;
     private readonly string _repoName;
 
+    public const string WinGetPackageIdentifier = "roscocheeta.GotifyWin";
+    public const string WinGetMoniker = "gotifywin";
+    public const string WinGetUpgradeCommand = "winget upgrade gotifywin";
+
     public Version CurrentVersion { get; }
     public string CurrentVersionString => $"v{CurrentVersion.Major}.{CurrentVersion.Minor}.{CurrentVersion.Build}";
+    public bool IsWinGetInstallation => IsWinGetInstalled(Environment.ProcessPath ?? AppContext.BaseDirectory);
+
+    public static bool IsWinGetInstalled(string? executablePath)
+    {
+        if (string.IsNullOrWhiteSpace(executablePath))
+            return false;
+
+        var normalized = executablePath.Replace('/', '\\');
+        return normalized.Contains(@"\WinGet\Packages\", StringComparison.OrdinalIgnoreCase);
+    }
 
     public Action? ShutdownHandler { get; set; }
 

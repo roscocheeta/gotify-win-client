@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **WinGet Distribution & Managed-Install Detection**:
+  - Added validated WinGet 1.6.0 portable-zip manifests under `winget/manifests/r/roscocheeta/GotifyWin/2.0.0/` (`PackageIdentifier: roscocheeta.GotifyWin`, `Moniker: gotifywin`).
+  - Added optional `winget-publish` job (`vedantmgoyal9/winget-releaser@v2`) in `.github/workflows/release.yml` (activated when `WINGET_PAT` secret is configured) to automate future `microsoft/winget-pkgs` PRs on release tags.
+  - Added WinGet install-path detection (`UpdateService.IsWinGetInstalled`) so GotifyWin detects when it is running from `\WinGet\Packages\`, displays a WinGet upgrade notice, and offers a 1-click **`Copy 'winget upgrade gotifywin'`** button instead of overwriting the WinGet-managed binary out-of-band.
+
 ## [2.0.0] - 2026-11-19
 
 ### Changed

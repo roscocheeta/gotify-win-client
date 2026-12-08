@@ -420,4 +420,88 @@ b600654caa813227f154eb9191422c8276f122ce126deef3af235ce8923c00a5 *GotifyWin-v1.1
         thread.Start();
         thread.Join();
     }
+
+    private class StubWinGetUpdateService : IUpdateService
+    {
+        public Version CurrentVersion => new(2, 0, 0);
+        public string CurrentVersionString => "v2.0.0";
+        public bool IsWinGetInstallation => true;
+        public Action? ShutdownHandler { get; set; }
+        public event Action<UpdateCheckResult>? UpdateAvailable { add { } remove { } }
+
+        public Task<UpdateCheckResult> CheckForUpdatesAsync(bool isManual = false, CancellationToken cancellationToken = default)
+            => Task.FromResult(new UpdateCheckResult
+            {
+                IsUpdateAvailable = true,
+                CurrentVersion = CurrentVersion,
+                LatestVersion = new Version(2, 1, 0),
+                LatestVersionTag = "v2.1.0",
+                ReleaseName = "v2.1.0",
+                ReleaseNotes = "New features",
+                ReleasePageUrl = "https://github.com/roscocheeta/gotify-win-client/releases/tag/v2.1.0"
+            });
+
+        public Task<string> DownloadUpdateAsync(GitHubReleaseDto release, GitHubReleaseAssetDto asset, IProgress<double>? progress = null, CancellationToken cancellationToken = default)
+            => Task.FromResult(string.Empty);
+        public Task<bool> VerifyChecksumAsync(string zipFilePath, string expectedChecksum, CancellationToken cancellationToken = default)
+            => Task.FromResult(true);
+        public Task<string?> FetchChecksumForAssetAsync(GitHubReleaseDto release, string assetName, CancellationToken cancellationToken = default)
+            => Task.FromResult<string?>(null);
+        public Task<bool> ApplyUpdateAndRestartAsync(string zipFilePath) => Task.FromResult(true);
+        public void CleanUpOldExecutables() { }
+    }
+
+    [Theory]
+    [InlineData(@"C:\Users\Ross\AppData\Local\Microsoft\WinGet\Packages\roscocheeta.GotifyWin_Microsoft.Winget.Source_8wekyb3d8bbwe\GotifyWin.exe", true)]
+    [InlineData(@"C:\Program Files\WinGet\Packages\roscocheeta.GotifyWin_Microsoft.Winget.Source_8wekyb3d8bbwe\GotifyWin.exe", true)]
+    [InlineData("C:/Users/Ross/AppData/Local/Microsoft/WinGet/Packages/roscocheeta.GotifyWin/GotifyWin.exe", true)]
+    [InlineData(@"C:\Program Files\GotifyWin\GotifyWin.exe", false)]
+    [InlineData(@"C:\Tools\GotifyWin\GotifyWin.exe", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void UpdateService_IsWinGetInstalled_DetectsWinGetPackagePaths(string? path, bool expected)
+    {
+        Assert.Equal(expected, UpdateService.IsWinGetInstalled(path));
+    }
+
+    [Fact]
+    public async Task SettingsViewModel_WhenWinGetInstalled_SuggestsWinGetUpgradeCommand()
+    {
+        var configService = new DummyConfigService();
+        var apiService = new GotifyApiService();
+        var startupManager = new DummyStartupManager();
+        var presenter = new DummyPresenter();
+        var wingetUpdater = new StubWinGetUpdateService();
+
+        var vm = new SettingsViewModel(configService, apiService, startupManager, presenter, updateService: wingetUpdater);
+
+        Assert.True(vm.IsWinGetInstallation);
+        Assert.False(vm.CanUseInAppUpdater);
+        Assert.Equal("winget upgrade gotifywin", vm.WinGetUpgradeCommandText);
+
+        await vm.CheckForUpdatesAsync(isManual: true);
+
+        Assert.True(vm.IsUpdateAvailable);
+        Assert.Contains("winget upgrade gotifywin", vm.UpdateStatusMessage);
+    }
+
+    [Fact]
+    public void WinGetManifests_ExistWithGotifyWinMoniker()
+    {
+        var manifestDir = Path.GetFullPath(Path.Join(
+            AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "winget", "manifests", "r", "roscocheeta", "GotifyWin", "2.0.0"));
+
+        var versionFile = Path.Join(manifestDir, "roscocheeta.GotifyWin.yaml");
+        var installerFile = Path.Join(manifestDir, "roscocheeta.GotifyWin.installer.yaml");
+        var localeFile = Path.Join(manifestDir, "roscocheeta.GotifyWin.locale.en-US.yaml");
+
+        Assert.True(File.Exists(versionFile), $"Missing {versionFile}");
+        Assert.True(File.Exists(installerFile), $"Missing {installerFile}");
+        Assert.True(File.Exists(localeFile), $"Missing {localeFile}");
+
+        var localeContent = File.ReadAllText(localeFile);
+        Assert.Contains("Moniker: gotifywin", localeContent);
+        Assert.Contains("PackageIdentifier: roscocheeta.GotifyWin", localeContent);
+    }
 }
