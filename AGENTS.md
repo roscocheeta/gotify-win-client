@@ -66,7 +66,7 @@ This document defines mandatory development workflows, branching policies, testi
      git tag -a vX.Y.Z -m "Release vX.Y.Z - <summary>"
      git push origin vX.Y.Z
      ```
-  6. This automatically triggers `.github/workflows/release.yml` to compile and publish standalone and framework-dependent `.zip` release assets with SHA256 checksums.
+  6. This automatically triggers `.github/workflows/release.yml` to compile and publish standalone and framework-dependent `.zip` release assets with SHA256 checksums, automatically extracting the matching `## [X.Y.Z]` section from `CHANGELOG.md` as the GitHub Release body and in-app updater changelog.
   7. **Post-Release Reconcile (Mandatory)**: Synchronize `master` back into `dev` using the `ours` strategy to reconcile the squashed release commit and prevent future 3-way merge conflicts:
      ```powershell
      git checkout dev

@@ -39,6 +39,62 @@ public class UpdateService : IUpdateService, IDisposable
         return normalized.Contains(@"\WinGet\Packages\", StringComparison.OrdinalIgnoreCase);
     }
 
+    public static string FormatReleaseNotesForDisplay(string? markdown)
+    {
+        if (string.IsNullOrWhiteSpace(markdown))
+            return string.Empty;
+
+        var lines = markdown.Replace("\r\n", "\n").Split('\n');
+        var formatted = new List<string>(lines.Length);
+        bool previousBlank = false;
+
+        foreach (var rawLine in lines)
+        {
+            var trimmed = rawLine.Trim();
+            if (trimmed.Length == 0)
+            {
+                if (!previousBlank && formatted.Count > 0)
+                {
+                    formatted.Add(string.Empty);
+                    previousBlank = true;
+                }
+                continue;
+            }
+
+            previousBlank = false;
+            var indent = rawLine.Length - rawLine.TrimStart(' ').Length;
+            var line = trimmed;
+
+            // Convert Markdown headings (## / ###) into clean uppercase section labels
+            if (line.StartsWith("### ", StringComparison.Ordinal))
+            {
+                line = line[4..].Trim().ToUpperInvariant();
+            }
+            else if (line.StartsWith("## ", StringComparison.Ordinal))
+            {
+                line = line[3..].Trim().ToUpperInvariant();
+            }
+            else if (line.StartsWith("- ", StringComparison.Ordinal) || line.StartsWith("* ", StringComparison.Ordinal))
+            {
+                var prefix = indent >= 2 ? "  ◦ " : "• ";
+                line = prefix + line[2..].Trim();
+            }
+
+            // Strip inline bold and code markers
+            line = line.Replace("**", string.Empty, StringComparison.Ordinal)
+                       .Replace("`", string.Empty, StringComparison.Ordinal);
+
+            formatted.Add(line);
+        }
+
+        while (formatted.Count > 0 && formatted[^1].Length == 0)
+        {
+            formatted.RemoveAt(formatted.Count - 1);
+        }
+
+        return string.Join(Environment.NewLine, formatted);
+    }
+
     public Action? ShutdownHandler { get; set; }
 
     public event Action<UpdateCheckResult>? UpdateAvailable;
@@ -144,7 +200,7 @@ public class UpdateService : IUpdateService, IDisposable
                 LatestVersion = latestVersion,
                 LatestVersionTag = releaseDto.TagName,
                 ReleaseName = releaseDto.Name,
-                ReleaseNotes = releaseDto.Body ?? string.Empty,
+                ReleaseNotes = FormatReleaseNotesForDisplay(releaseDto.Body),
                 ReleasePageUrl = releaseDto.HtmlUrl,
                 PublishedAt = releaseDto.PublishedAt,
                 DownloadUrl = chosenAsset?.BrowserDownloadUrl,

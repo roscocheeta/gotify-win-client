@@ -108,7 +108,8 @@ public class SessionNotificationTracker : ISessionNotificationTracker
                     : $"You missed {count} notifications from {appsSummary} while away.",
                 Priority = Math.Max(6, maxPriority),
                 Date = DateTime.UtcNow,
-                ApplicationName = "GotifyWin"
+                ApplicationName = "GotifyWin",
+                OpensMessageHistoryOnClick = true
             };
         }
     }

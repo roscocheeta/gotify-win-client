@@ -80,6 +80,9 @@ public class GotifyMessage : INotifyPropertyChanged
     public bool IsFiltered => !string.IsNullOrEmpty(FilteredByRuleName);
 
     [JsonIgnore]
+    public bool OpensMessageHistoryOnClick { get; set; }
+
+    [JsonIgnore]
     public string DisplayTitle => string.IsNullOrWhiteSpace(Title) ? (string.IsNullOrWhiteSpace(ApplicationName) ? "Gotify Message" : ApplicationName) : Title;
 
     [JsonIgnore]

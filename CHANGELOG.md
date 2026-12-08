@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Clickable Missed-Notifications Summary Toast (#53)**:
+  - Clicking the missed-notifications summary toast (Custom Fluent HUD body/button or Windows 11 Native Toast) now restores GotifyWin and navigates directly to the **Message History (Feed)** view.
+- **Automated Changelog-Driven Release Notes**:
+  - Updated `.github/workflows/release.yml` to extract the matching `## [X.Y.Z]` section from `CHANGELOG.md` as the GitHub Release body (instead of squash-commit `chore(release)` text), with clean Markdown-to-display formatting (`UpdateService.FormatReleaseNotesForDisplay`) in Settings.
 - **WinGet Distribution & Managed-Install Detection**:
   - Added validated WinGet 1.6.0 portable-zip manifests under `winget/manifests/r/roscocheeta/GotifyWin/2.0.0/` (`PackageIdentifier: roscocheeta.GotifyWin`, `Moniker: gotifywin`).
   - Added optional `winget-publish` job (`vedantmgoyal9/winget-releaser@v2`) in `.github/workflows/release.yml` (activated when `WINGET_PAT` secret is configured) to automate future `microsoft/winget-pkgs` PRs on release tags.

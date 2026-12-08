@@ -19,6 +19,7 @@ public class NotificationPresenter : INotificationPresenter, IDisposable
 
     public event EventHandler<string>? UrlOpenRequested;
     public event EventHandler<long>? MuteAppRequested;
+    public event EventHandler? OpenFeedRequested;
 
     public NotificationPresenter(
         ISoundService soundService,
@@ -67,7 +68,8 @@ public class NotificationPresenter : INotificationPresenter, IDisposable
             settings,
             OpenUrl,
             action => _actionService.ExecuteWebhookAsync(action),
-            appId => MuteAppRequested?.Invoke(this, appId));
+            appId => MuteAppRequested?.Invoke(this, appId),
+            () => OpenFeedRequested?.Invoke(this, EventArgs.Empty));
     }
 
     // SEC-06: Strip invalid XML 1.0 characters and escape XML entities
@@ -126,12 +128,19 @@ public class NotificationPresenter : INotificationPresenter, IDisposable
             }
         }
 
+        if (message.OpensMessageHistoryOnClick && actionElements.Count < 5)
+        {
+            actionElements.Add("<action content=\"View Message History\" arguments=\"gotifywin-open-feed\" activationType=\"foreground\"/>");
+        }
+
         var actionXml = actionElements.Count > 0
             ? $"<actions>{string.Join("", actionElements)}</actions>"
             : "";
 
+        var launchAttr = message.OpensMessageHistoryOnClick ? " launch=\"gotifywin-open-feed\"" : "";
+
         return $@"
-<toast duration=""short"" scenario=""default"">
+<toast duration=""short"" scenario=""default""{launchAttr}>
     <visual>
         <binding template=""ToastGeneric"">
             <text>{title}</text>
@@ -157,15 +166,29 @@ public class NotificationPresenter : INotificationPresenter, IDisposable
             toast.Activated += (s, e) =>
             {
                 if (e is ToastActivatedEventArgs toastArgs &&
-                    !string.IsNullOrEmpty(toastArgs.Arguments) &&
-                    toastArgs.Arguments.StartsWith("gotifywin-action:", StringComparison.Ordinal))
+                    !string.IsNullOrEmpty(toastArgs.Arguments))
                 {
-                    var indexPart = toastArgs.Arguments["gotifywin-action:".Length..];
-                    if (int.TryParse(indexPart, out var idx) &&
-                        idx >= 0 && idx < message.MessageActions.Count)
+                    if (toastArgs.Arguments == "gotifywin-open-feed")
                     {
-                        _ = _actionService.ExecuteWebhookAsync(message.MessageActions[idx]);
+                        OpenFeedRequested?.Invoke(this, EventArgs.Empty);
+                        return;
                     }
+
+                    if (toastArgs.Arguments.StartsWith("gotifywin-action:", StringComparison.Ordinal))
+                    {
+                        var indexPart = toastArgs.Arguments["gotifywin-action:".Length..];
+                        if (int.TryParse(indexPart, out var idx) &&
+                            idx >= 0 && idx < message.MessageActions.Count)
+                        {
+                            _ = _actionService.ExecuteWebhookAsync(message.MessageActions[idx]);
+                        }
+                        return;
+                    }
+                }
+
+                if (message.OpensMessageHistoryOnClick)
+                {
+                    OpenFeedRequested?.Invoke(this, EventArgs.Empty);
                     return;
                 }
 
