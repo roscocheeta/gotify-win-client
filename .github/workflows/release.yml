@@ -76,3 +76,18 @@ jobs:
           generate_release_notes: true
           draft: false
           prerelease: false
+
+  winget-publish:
+    name: Publish to WinGet
+    needs: publish
+    runs-on: windows-latest
+    env:
+      WINGET_PAT: ${{ secrets.WINGET_PAT }}
+    steps:
+      - name: Submit WinGet manifest update to microsoft/winget-pkgs
+        if: ${{ env.WINGET_PAT != '' }}
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: roscocheeta.GotifyWin
+          installers-regex: 'GotifyWin-.*-win-x64-standalone\.zip$'
+          token: ${{ secrets.WINGET_PAT }}

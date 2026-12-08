@@ -164,7 +164,7 @@ Skipped: 0
 Planned milestones and upcoming platform enhancements:
 
 - [x] **.NET 10 LTS Framework Upgrade**: Upgraded to .NET 10 LTS (supported through November 2028) for improved JIT throughput, GC/WPF enhancements, built-in security analyzers, and active Microsoft security patching.
-- [ ] **WinGet Distribution**: Publish official Windows Package Manager manifest (`winget install roscocheeta.gotifywin`) for streamlined installation and updates.
+- [x] **WinGet Distribution**: Added validated WinGet manifests (`Moniker: gotifywin`, `PackageIdentifier: roscocheeta.GotifyWin`), automated `winget-releaser` workflow, and WinGet install-path detection suggesting `winget upgrade gotifywin`.
 - [x] **Interactive Toast Actions**: Support Gotify action extras for clickable webhook triggers and URL action buttons directly within Windows notification banners.
 - [x] **Custom Audio Profiles**: Priority-tiered sound schemes, per-application audio overrides, and in-memory volume scaling.
 
