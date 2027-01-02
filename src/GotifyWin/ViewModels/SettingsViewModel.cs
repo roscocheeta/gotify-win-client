@@ -849,6 +849,10 @@ public class SettingsViewModel : ViewModelBase
         set => SetProperty(ref _downloadProgress, value);
     }
 
+    public bool IsWinGetInstallation => _updateService.IsWinGetInstallation;
+    public bool CanUseInAppUpdater => !IsWinGetInstallation;
+    public string WinGetUpgradeCommandText => UpdateService.WinGetUpgradeCommand;
+
     private string _updateStatusMessage = string.Empty;
     public string UpdateStatusMessage
     {
@@ -885,6 +889,7 @@ public class SettingsViewModel : ViewModelBase
     public ICommand DownloadAndInstallUpdateCommand { get; }
     public ICommand ApplyUpdateAndRestartCommand { get; }
     public ICommand OpenReleaseNotesCommand { get; }
+    public ICommand CopyWinGetUpgradeCommand { get; }
     public ICommand OpenProjectRepoCommand { get; }
 
     public event EventHandler? ConnectionConfigSaved;
@@ -962,6 +967,18 @@ public class SettingsViewModel : ViewModelBase
         DownloadAndInstallUpdateCommand = new RelayCommand(async () => await DownloadAndInstallUpdateAsync());
         ApplyUpdateAndRestartCommand = new RelayCommand(async () => await ApplyUpdateAndRestartAsync());
         OpenReleaseNotesCommand = new RelayCommand(() => OpenUrl(ReleasePageUrl));
+        CopyWinGetUpgradeCommand = new RelayCommand(() =>
+        {
+            try
+            {
+                System.Windows.Clipboard.SetText(WinGetUpgradeCommandText);
+                UpdateStatusMessage = $"Copied '{WinGetUpgradeCommandText}' to clipboard — run it in Terminal or PowerShell to update.";
+            }
+            catch (System.Runtime.InteropServices.COMException ex)
+            {
+                Debug.WriteLine($"[SettingsVM] Failed to copy WinGet command: {ex.Message}");
+            }
+        });
         OpenProjectRepoCommand = new RelayCommand(() => OpenUrl("https://github.com/roscocheeta/gotify-win-client"));
     }
 
@@ -977,7 +994,9 @@ public class SettingsViewModel : ViewModelBase
             ReleasePageUrl = result.ReleasePageUrl;
             _publishedAt = result.PublishedAt;
             OnPropertyChanged(nameof(PublishedDateText));
-            UpdateStatusMessage = $"Update {result.LatestVersionTag} is available!";
+            UpdateStatusMessage = IsWinGetInstallation
+                ? $"Update {result.LatestVersionTag} is available! Run '{WinGetUpgradeCommandText}' to update via WinGet."
+                : $"Update {result.LatestVersionTag} is available!";
         });
     }
 
@@ -1010,7 +1029,9 @@ public class SettingsViewModel : ViewModelBase
                 ReleasePageUrl = result.ReleasePageUrl;
                 _publishedAt = result.PublishedAt;
                 OnPropertyChanged(nameof(PublishedDateText));
-                UpdateStatusMessage = $"Update {result.LatestVersionTag} is available!";
+                UpdateStatusMessage = IsWinGetInstallation
+                ? $"Update {result.LatestVersionTag} is available! Run '{WinGetUpgradeCommandText}' to update via WinGet."
+                : $"Update {result.LatestVersionTag} is available!";
             }
             else
             {

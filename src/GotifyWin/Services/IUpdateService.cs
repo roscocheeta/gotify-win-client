@@ -6,6 +6,7 @@ public interface IUpdateService
 {
     Version CurrentVersion { get; }
     string CurrentVersionString { get; }
+    bool IsWinGetInstallation => false;
 
     Action? ShutdownHandler { get; set; }
 

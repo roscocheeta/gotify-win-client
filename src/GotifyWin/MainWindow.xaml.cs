@@ -32,6 +32,12 @@ public partial class MainWindow : Window
             }
         };
 
+        _viewModel.RequestShowFeed += () =>
+        {
+            SwitchTab(0);
+            ShowAndRestore();
+        };
+
         Loaded += async (s, e) =>
         {
             await _viewModel.InitializeAsync();

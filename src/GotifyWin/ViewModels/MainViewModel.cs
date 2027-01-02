@@ -79,6 +79,8 @@ public class MainViewModel : ViewModelBase, IDisposable
     public ICommand ReconnectCommand { get; }
     public ICommand NavigateToUpdatesCommand { get; }
 
+    public event Action? RequestShowFeed;
+
     private bool _isReconnecting;
     public bool IsReconnecting
     {
@@ -144,6 +146,7 @@ public class MainViewModel : ViewModelBase, IDisposable
             Rules.PruneRecommendationsForDisabledApps();
         };
         Feed.UrlOpenRequested += (s, url) => _presenter.OpenUrl(url);
+        _presenter.OpenFeedRequested += (s, e) => OpenFeedHistory();
         if (_presenter is NotificationPresenter np)
         {
             np.MuteAppRequested += (s, appId) => Apps.MuteApp(appId);
@@ -547,6 +550,15 @@ public class MainViewModel : ViewModelBase, IDisposable
 
         Feed.Dispose();
         GC.SuppressFinalize(this);
+    }
+
+    public void OpenFeedHistory()
+    {
+        UiDispatcher.RunOnUI(() =>
+        {
+            SelectedTabIndex = 0;
+            RequestShowFeed?.Invoke();
+        });
     }
 
     private void NavigateToUpdates()

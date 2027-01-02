@@ -25,12 +25,14 @@ public partial class NotificationHudWindow : Window
     private Action<string>? _onUrlOpen;
     private Func<GotifyMessageAction, Task<ActionExecutionResult>>? _onExecuteWebhook;
     private Action<long>? _onMuteApp;
+    private Action? _onOpenFeed;
     private GotifyMessage? _message;
     private HudPosition _position = HudPosition.BottomRight;
 
     public Visibility CountdownBarVisibility => CountdownBar.Visibility;
     public double CountdownScaleX => CountdownScaleTransform.ScaleX;
     public Visibility OpenLinkButtonVisibility => OpenLinkButton.Visibility;
+    public Visibility ViewHistoryButtonVisibility => ViewHistoryButton.Visibility;
     public Visibility DismissButtonVisibility => DismissButton.Visibility;
     public Visibility ActionsGridVisibility => ActionsGrid.Visibility;
     public bool IsExpired => DateTime.UtcNow >= _expiresAtUtc;
@@ -258,12 +260,14 @@ public partial class NotificationHudWindow : Window
         PresentationSettings settings,
         Action<string>? onUrlOpen,
         Func<GotifyMessageAction, Task<ActionExecutionResult>>? onExecuteWebhook = null,
-        Action<long>? onMuteApp = null)
+        Action<long>? onMuteApp = null,
+        Action? onOpenFeed = null)
     {
         _message = message;
         _onUrlOpen = onUrlOpen;
         _onExecuteWebhook = onExecuteWebhook;
         _onMuteApp = onMuteApp;
+        _onOpenFeed = onOpenFeed;
         _position = settings.Position;
 
         AppNameTextBlock.Text = message.DisplayAppName;
@@ -361,6 +365,10 @@ public partial class NotificationHudWindow : Window
         MuteAppButton.Visibility = (_onMuteApp != null && message.AppId > 0)
             ? Visibility.Visible
             : Visibility.Collapsed;
+
+        bool canOpenHistory = message.OpensMessageHistoryOnClick && _onOpenFeed != null;
+        ViewHistoryButton.Visibility = canOpenHistory ? Visibility.Visible : Visibility.Collapsed;
+        ContentAreaGrid.Cursor = canOpenHistory ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Arrow;
 
         ActionsGrid.Visibility = Visibility.Visible;
 
@@ -511,6 +519,21 @@ public partial class NotificationHudWindow : Window
                 btn.Content = action.DisplayLabel;
                 btn.IsEnabled = true;
             }
+        }
+    }
+
+    private void ViewHistoryButton_Click(object sender, RoutedEventArgs e)
+    {
+        _onOpenFeed?.Invoke();
+        CloseWithAnimation();
+    }
+
+    private void ContentAreaGrid_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (_message?.OpensMessageHistoryOnClick == true && _onOpenFeed != null)
+        {
+            _onOpenFeed();
+            CloseWithAnimation();
         }
     }
 
