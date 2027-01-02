@@ -67,7 +67,10 @@ This document defines mandatory development workflows, branching policies, testi
      git push origin vX.Y.Z
      ```
   6. This automatically triggers `.github/workflows/release.yml` to compile and publish standalone and framework-dependent `.zip` release assets with SHA256 checksums, automatically extracting the matching `## [X.Y.Z]` section from `CHANGELOG.md` as the GitHub Release body and in-app updater changelog.
-  7. **Post-Release Reconcile (Mandatory)**: Synchronize `master` back into `dev` using the `ours` strategy to reconcile the squashed release commit and prevent future 3-way merge conflicts:
+  7. **WinGet Catalog Publishing (`roscocheeta.GotifyWin` / `gotifywin`)**:
+     - **Automated (Recommended)**: When the `WINGET_PAT` repository secret (GitHub PAT with `public_repo` scope on a fork of `microsoft/winget-pkgs`) is configured, the `winget-publish` job (`vedantmgoyal9/winget-releaser@v2`) in `.github/workflows/release.yml` automatically submits a version-bump PR to `microsoft/winget-pkgs` for `GotifyWin-vX.Y.Z-win-x64-standalone.zip`.
+     - **Manual Fallback**: If `WINGET_PAT` is not configured, `winget-publish` skips cleanly. Submit the version update manually via `wingetcreate update roscocheeta.GotifyWin --version X.Y.Z --urls https://github.com/roscocheeta/gotify-win-client/releases/download/vX.Y.Z/GotifyWin-vX.Y.Z-win-x64-standalone.zip --submit` (or by updating the 3 YAML manifests using schema **`1.28.0` or newer**, validating with `winget validate`, and opening a PR to `microsoft/winget-pkgs`).
+  8. **Post-Release Reconcile (Mandatory)**: Synchronize `master` back into `dev` using the `ours` strategy to reconcile the squashed release commit and prevent future 3-way merge conflicts:
      ```powershell
      git checkout dev
      git merge -s ours origin/master -m "chore: sync master into dev post-vX.Y.Z release"
